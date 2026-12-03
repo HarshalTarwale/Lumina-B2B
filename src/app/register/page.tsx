@@ -11,7 +11,7 @@ export default async function RegisterPage({ searchParams }: { searchParams: Pro
     redirect("/admin/orders");
   }
   if (session?.role === "CUSTOMER") {
-    redirect("/");
+    redirect("/catalog");
   }
 
   await searchParams;

@@ -26,7 +26,7 @@ export function LoginForm() {
         method: "POST",
         body: JSON.stringify({ email, password }),
       });
-      const fallback = res.user.role === "ADMIN" ? "/admin/orders" : "/";
+      const fallback = res.user.role === "ADMIN" ? "/admin/orders" : "/catalog";
       const dest = nextPath || fallback;
       router.push(dest);
       router.refresh();

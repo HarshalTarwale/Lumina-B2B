@@ -3,7 +3,6 @@ import { prisma } from "@/lib/db";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { signToken } from "@/lib/auth/jwt";
 import { ForbiddenError, UnauthorizedError } from "@/server/errors";
-import { sendApplicationReceivedEmail } from "@/lib/email";
 
 export async function loginUser(email: string, password: string) {
   const normalizedEmail = email.trim().toLowerCase();
@@ -68,11 +67,6 @@ export async function registerCustomer(
       },
       select: { id: true, name: true, email: true, role: true, status: true, approved: true },
     });
-    try {
-      await sendApplicationReceivedEmail(user.email, user.name);
-    } catch (emailErr) {
-      console.error("[register] application received email failed:", emailErr);
-    }
     return { token: null as string | null, user, pendingApproval: true };
   } catch (e: unknown) {
     const code = e && typeof e === "object" && "code" in e ? (e as { code: string }).code : "";

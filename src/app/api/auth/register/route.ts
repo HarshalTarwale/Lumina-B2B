@@ -5,6 +5,8 @@ import { jsonError, jsonOk } from "@/lib/http";
 import { COOKIE_NAME } from "@/lib/auth/jwt";
 import { AppError, ForbiddenError } from "@/server/errors";
 import { ZodError } from "zod";
+import { sendApplicationReceivedEmail } from "@/lib/email";
+import { notifyInBackground, notifyNewApplication } from "@/server/services/notification.service";
 
 export async function POST(request: NextRequest) {
   try {
@@ -21,6 +23,10 @@ export async function POST(request: NextRequest) {
       postcode,
       deliveryAddress
     );
+    if (pendingApproval) {
+      notifyInBackground("application received", () => sendApplicationReceivedEmail(user.email, user.name));
+      notifyInBackground("new application alert", () => notifyNewApplication(user.id, request.nextUrl.origin));
+    }
     const res = jsonOk({ user, pendingApproval: pendingApproval ?? false }, 201);
     if (token) {
       res.cookies.set(COOKIE_NAME, token, {

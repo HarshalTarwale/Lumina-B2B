@@ -8,6 +8,7 @@ import { serializeOrder } from "@/server/serialize";
 import { signInvoiceAccessToken } from "@/lib/invoice-access";
 import { AppError } from "@/server/errors";
 import { ZodError } from "zod";
+import { notifyInBackground, notifyOrderPlaced } from "@/server/services/notification.service";
 
 export async function POST(request: NextRequest) {
   try {
@@ -15,6 +16,9 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { userId, items, customer } = adminCreateOrderSchema.parse(body);
     const order = await createOrder(items, customer, userId, true);
+    notifyInBackground("admin order placed", () =>
+      notifyOrderPlaced(order.id, { placedByAdmin: true, origin: request.nextUrl.origin })
+    );
     const invoiceAccessToken = await signInvoiceAccessToken(order.id);
     return jsonOk({ order: serializeOrder(order), invoiceAccessToken }, 201);
   } catch (e) {

@@ -1,4 +1,6 @@
 import { NextRequest } from "next/server";
+import { prisma } from "@/lib/db";
+import { notifyInBackground, notifyPaymentReceived } from "@/server/services/notification.service";
 import { orderPaymentStatusSchema } from "@/server/validation/schemas";
 import { updateOrderPaymentStatus } from "@/server/services/order.service";
 import { requireAdmin } from "@/lib/auth/api";
@@ -15,7 +17,11 @@ export async function PUT(request: NextRequest, context: Ctx) {
     const { id } = await context.params;
     const body = await request.json();
     const { paymentStatus } = orderPaymentStatusSchema.parse(body);
+    const before = await prisma.order.findUnique({ where: { id }, select: { paymentStatus: true } });
     const order = await updateOrderPaymentStatus(id, paymentStatus);
+    if (paymentStatus === "PAID" && before?.paymentStatus !== "PAID") {
+      notifyInBackground("payment received", () => notifyPaymentReceived(order.id, request.nextUrl.origin));
+    }
     return jsonOk({ order: serializeOrder(order) });
   } catch (e) {
     if (e instanceof ZodError) {

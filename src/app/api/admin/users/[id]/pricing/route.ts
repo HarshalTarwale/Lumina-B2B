@@ -7,6 +7,7 @@ import { jsonError, jsonOk } from "@/lib/http";
 import { connectionErrorResponse } from "@/lib/prisma-errors";
 import { AppError } from "@/server/errors";
 import { sendPricingUpdatedEmail, type PriceChange } from "@/lib/email";
+import { notifyInBackground } from "@/server/services/notification.service";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -138,9 +139,7 @@ export async function PUT(request: NextRequest, context: Ctx) {
       }
 
       if (changes.length > 0) {
-        sendPricingUpdatedEmail(exists.email, exists.name, changes).catch((err) =>
-          console.error("[pricing] Failed to send pricing update email:", err)
-        );
+        notifyInBackground("pricing updated", () => sendPricingUpdatedEmail(exists.email, exists.name, changes));
       }
     }
 

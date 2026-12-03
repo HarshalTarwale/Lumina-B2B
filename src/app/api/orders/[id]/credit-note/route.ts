@@ -5,6 +5,7 @@ import { jsonError, jsonOk } from "@/lib/http";
 import { AppError } from "@/server/errors";
 import { issueOrderCreditNote } from "@/server/services/order.service";
 import { creditNoteSchema } from "@/server/validation/schemas";
+import { notifyInBackground, notifyOrderCredited } from "@/server/services/notification.service";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -14,6 +15,7 @@ export async function POST(request: NextRequest, context: Ctx) {
     const { id } = await context.params;
     const { reason } = creditNoteSchema.parse(await request.json());
     const creditNote = await issueOrderCreditNote(id, reason);
+    notifyInBackground("order credit note", () => notifyOrderCredited(id, request.nextUrl.origin));
     return jsonOk({ creditNote }, 201);
   } catch (error) {
     if (error instanceof ZodError) return jsonError("Validation failed", 400, error.flatten());

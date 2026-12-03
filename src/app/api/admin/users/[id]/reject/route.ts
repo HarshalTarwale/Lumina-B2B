@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/auth/api";
 import { jsonError, jsonOk } from "@/lib/http";
 import { connectionErrorResponse } from "@/lib/prisma-errors";
 import { AppError } from "@/server/errors";
+import { notifyApplicationRejected, notifyInBackground } from "@/server/services/notification.service";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -12,6 +13,7 @@ export async function POST(request: NextRequest, context: Ctx) {
   try {
     await requireAdmin(request);
     const { id } = await context.params;
+    const before = await prisma.user.findFirst({ where: { id, role: UserRole.CUSTOMER }, select: { status: true } });
     const updated = await prisma.user.updateMany({
       where: { id, role: UserRole.CUSTOMER },
       data: { status: UserStatus.REJECTED, approved: false },
@@ -23,6 +25,9 @@ export async function POST(request: NextRequest, context: Ctx) {
       where: { id },
       select: { id: true, name: true, email: true, status: true },
     });
+    if (before && before.status !== UserStatus.REJECTED) {
+      notifyInBackground("application rejected", () => notifyApplicationRejected(id));
+    }
     return jsonOk({ user });
   } catch (e) {
     if (e instanceof AppError) {

@@ -384,7 +384,7 @@ export function CheckoutClient({ isCustomer, initialCustomer }: { isCustomer: bo
                 className="input-field min-h-[7rem] resize-y py-3"
                 value={customer.notes}
                 onChange={(e) => setCustomer((prev) => ({ ...prev, notes: e.target.value }))}
-                placeholder="GST number, delivery window, dock instructions…"
+                placeholder="Exact window sizes (width × drop per window), opening direction, delivery window, dock instructions…"
                 rows={4}
               />
             </div>

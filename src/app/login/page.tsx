@@ -11,7 +11,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     redirect("/admin/orders");
   }
   if (session?.role === "CUSTOMER") {
-    redirect("/");
+    redirect("/catalog");
   }
 
   const sp = await searchParams;

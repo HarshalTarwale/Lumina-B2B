@@ -4,6 +4,7 @@ import { InvoicePdfLink } from "@/components/InvoicePdfLink";
 import { OrderPlacedBanner } from "@/components/OrderPlacedBanner";
 import { OrderStatusBadge } from "@/components/OrderStatusBadge";
 import { PaymentStatusBadge } from "@/components/PaymentStatusBadge";
+import { ReorderButton } from "@/components/ReorderButton";
 import { getSession } from "@/lib/auth/get-session";
 import { getOrderById } from "@/server/services/order.service";
 import { serializeOrder } from "@/server/serialize";
@@ -33,7 +34,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
   return (
     <DashboardShell role="CUSTOMER">
       <Link href="/orders" className="link-muted text-xs">
-        ← Dashboard
+        ← All orders
       </Link>
 
       <OrderPlacedBanner orderId={id} show={showPlaced} />
@@ -42,8 +43,7 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <p className="section-kicker">Order detail</p>
-            <h1 className="dash-title mt-3">Order reference and line-level pricing.</h1>
-            <p className="mt-3 font-mono text-xs text-muted-foreground">{s.orderNumber}</p>
+            <h1 className="dash-title mt-3">Order {s.orderNumber}</h1>
             {s.customerReference ? (
               <p className="mt-1 text-xs text-muted-foreground">Your ref: <span className="font-medium text-foreground">{s.customerReference}</span></p>
             ) : null}
@@ -57,8 +57,12 @@ export default async function OrderDetailPage({ params, searchParams }: Props) {
             <p className="section-kicker">Total</p>
             <p className="mt-2 text-3xl font-semibold tracking-[-0.05em] text-foreground">${s.totalAmount}</p>
             <InvoicePdfLink orderId={s.id} variant="button" className="btn-ink mt-4 w-full">
-            Invoice PDF
+              Invoice PDF
             </InvoicePdfLink>
+            <ReorderButton
+              lines={s.items.map((i) => ({ productId: i.productId, variantId: i.variantId, quantity: i.quantity }))}
+              className="btn-secondary mt-2 w-full"
+            />
           </div>
         </div>
 

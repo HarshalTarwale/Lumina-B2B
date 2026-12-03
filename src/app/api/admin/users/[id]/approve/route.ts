@@ -6,7 +6,8 @@ import { requireAdmin } from "@/lib/auth/api";
 import { jsonError, jsonOk } from "@/lib/http";
 import { connectionErrorResponse } from "@/lib/prisma-errors";
 import { AppError } from "@/server/errors";
-import { sendAccountApprovedEmail } from "@/lib/email";
+import { portalBaseUrl, sendAccountApprovedEmail } from "@/lib/email";
+import { notifyInBackground } from "@/server/services/notification.service";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -61,10 +62,8 @@ export async function POST(request: NextRequest, context: Ctx) {
     });
 
     if (user) {
-      const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? request.nextUrl.origin;
-      sendAccountApprovedEmail(user.email, user.name, `${baseUrl}/login`).catch((err) =>
-        console.error("[approve] Failed to send account approved email:", err)
-      );
+      const loginUrl = `${portalBaseUrl(request.nextUrl.origin)}/login`;
+      notifyInBackground("account approved", () => sendAccountApprovedEmail(user.email, user.name, loginUrl));
     }
 
     return jsonOk({ user });
