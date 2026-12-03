@@ -13,6 +13,7 @@ type ProductRow = {
   name: string;
   category: { name: string };
   hasVariants: boolean;
+  isActive?: boolean;
   variants: Variant[];
 };
 
@@ -23,6 +24,7 @@ type CustomerRow = {
   approved: boolean;
   businessName: string | null;
   phone: string | null;
+  city: string | null;
 };
 
 type DraftView = {
@@ -108,7 +110,7 @@ export function AdminNewOrderClient() {
         ]);
         if (cancelled) return;
         setCustomers(uRes.data);
-        setProducts(pRes.data);
+        setProducts(pRes.data.filter((p) => p.isActive !== false));
         const initialSelected: Record<string, string> = {};
         const initialDraft: Record<string, number> = {};
         for (const p of pRes.data) {
@@ -154,10 +156,27 @@ export function AdminNewOrderClient() {
       businessName: u.businessName ?? "",
       email: u.email,
       phone: u.phone ?? "",
-      city: "",
+      city: u.city ?? "",
       notes: "",
     });
   }, [userId, customers]);
+
+  // Once a client is chosen, show their own prices (discount and custom prices), so the total on
+  // screen is what the order will charge for lines without a typed invoice price.
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    apiJson<{ data: ProductRow[] }>(`/api/products?page=1&limit=500&clientId=${encodeURIComponent(userId)}`)
+      .then((res) => {
+        if (!cancelled) setProducts(res.data);
+      })
+      .catch(() => {
+        // Keep the list prices already on screen; the server still applies the client's prices.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
 
   useEffect(() => {
     if (error) errorRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -457,8 +476,22 @@ export function AdminNewOrderClient() {
           className="select-field mt-1.5 w-full max-w-lg"
           value={userId}
           onChange={(e) => {
+            // Picking a client loads their details into the order (the admin can still edit them).
+            // Previously this only marked the form as touched, which stopped the details filling in.
+            const id = e.target.value;
             userTouched.current = true;
-            setUserId(e.target.value);
+            setUserId(id);
+            const u = customers.find((c) => c.id === id);
+            if (u) {
+              setCustomer((prev) => ({
+                name: u.name,
+                businessName: u.businessName ?? "",
+                email: u.email,
+                phone: u.phone ?? "",
+                city: u.city ?? "",
+                notes: prev.notes,
+              }));
+            }
           }}
         >
           <option value="">— Choose —</option>
@@ -538,6 +571,7 @@ export function AdminNewOrderClient() {
               rows={2}
               className="input-field mt-1.5 min-h-[4rem] resize-y py-2"
               value={customer.notes}
+              maxLength={2000}
               onChange={(e) => setCustomer((c) => ({ ...c, notes: e.target.value }))}
             />
           </div>
@@ -766,7 +800,9 @@ export function AdminNewOrderClient() {
               </table>
             </div>
             <p className="mt-2 text-[11px] text-muted-foreground">
-              Lines with no invoice price use the client&apos;s saved price when the order is created, so the final total can differ from this estimate.
+              {userId
+                ? "Prices shown are this client's prices (their discount and custom prices). A typed invoice price replaces it for that line."
+                : "Choose a client to see their prices. Lines with no invoice price use the client's price."}
             </p>
           </>
         )}

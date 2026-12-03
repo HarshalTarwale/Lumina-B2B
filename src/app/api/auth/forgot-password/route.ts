@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { jsonError, jsonOk } from "@/lib/http";
-import { sendPasswordResetEmail } from "@/lib/email";
+import { portalBaseUrl, sendPasswordResetEmail } from "@/lib/email";
 import crypto from "crypto";
 
 const schema = z.object({
@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
         data: { passwordResetToken: token, passwordResetTokenExpiry: expiry },
       });
 
-      const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? request.nextUrl.origin;
+      const baseUrl = portalBaseUrl(request.nextUrl.origin);
       const resetUrl = `${baseUrl}/reset-password?token=${token}`;
       try {
         await sendPasswordResetEmail(email, resetUrl);

@@ -1,14 +1,13 @@
-import { redirect } from "next/navigation";
 import { DashboardShell } from "@/components/DashboardShell";
 import { PageHeader } from "@/components/PageHeader";
 import { SavedOrdersClient } from "@/components/SavedOrdersClient";
-import { getSession } from "@/lib/auth/get-session";
+import { getSession, redirectToSignIn } from "@/lib/auth/get-session";
 import { listSavedOrders } from "@/server/services/saved-order.service";
 
 export default async function SavedOrdersPage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
   const session = await getSession();
   if (!session || session.role !== "CUSTOMER") {
-    redirect("/login?next=/orders/saved");
+    redirectToSignIn("/orders/saved");
   }
   const sp = await searchParams;
   const orders = await listSavedOrders(session.sub);

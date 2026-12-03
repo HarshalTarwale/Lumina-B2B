@@ -25,11 +25,13 @@ export async function GET(request: NextRequest) {
         invoiceAddress: true,
         deliveryAddress: true,
         createdAt: true,
-        orders: { select: { totalAmount: true } },
+        orders: { select: { totalAmount: true, creditNote: { select: { id: true } } } },
       },
     });
     const data = users.map((u) => {
-      const totalSpent = u.orders.reduce((sum, o) => sum + Number(o.totalAmount), 0);
+      // Credited orders were reversed, so they don't count towards what the client has spent.
+      const liveOrders = u.orders.filter((o) => !o.creditNote);
+      const totalSpent = liveOrders.reduce((sum, o) => sum + Number(o.totalAmount), 0);
       return {
         id: u.id,
         name: u.name,

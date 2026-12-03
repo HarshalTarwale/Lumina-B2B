@@ -1,16 +1,16 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { UserRole } from "@prisma/client";
 import { AdminClientProfileForm } from "@/components/AdminClientProfileForm";
 import { IssueProductCreditNoteForm } from "@/components/IssueProductCreditNoteForm";
 import { DashboardShell } from "@/components/DashboardShell";
 import { PageHeader } from "@/components/PageHeader";
-import { getSession } from "@/lib/auth/get-session";
+import { getSession, redirectToSignIn } from "@/lib/auth/get-session";
 import { prisma } from "@/lib/db";
 
 export default async function AdminClientPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await getSession();
-  if (!session || session.role !== "ADMIN") redirect("/login");
+  if (!session || session.role !== "ADMIN") redirectToSignIn();
 
   const { id } = await params;
   const client = await prisma.user.findFirst({

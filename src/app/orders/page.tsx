@@ -3,10 +3,9 @@ import { DashboardShell } from "@/components/DashboardShell";
 import { OrderStatusBadge } from "@/components/OrderStatusBadge";
 import { PaymentStatusBadge } from "@/components/PaymentStatusBadge";
 import { PageHeader } from "@/components/PageHeader";
-import { getSession } from "@/lib/auth/get-session";
+import { getSession, redirectToSignIn } from "@/lib/auth/get-session";
 import { listMyOrders } from "@/server/services/order.service";
 import { serializeOrderRow } from "@/server/serialize";
-import { redirect } from "next/navigation";
 
 function dateLabel(iso: string): string {
   const d = new Date(iso);
@@ -22,7 +21,7 @@ function dateLabel(iso: string): string {
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const session = await getSession();
   if (!session || session.role !== "CUSTOMER") {
-    redirect("/login");
+    redirectToSignIn();
   }
 
   const sp = await searchParams;
@@ -65,7 +64,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         {data.length === 0 ? (
           <div className="card-dashboard flex flex-col items-center justify-center px-6 py-16 text-center">
             <p className="mt-1 text-xl font-semibold tracking-[-0.04em] text-foreground">No orders yet</p>
-            <Link href="/" className="btn-primary mt-5">
+            <Link href="/catalog" className="btn-primary mt-5">
               Open catalog
             </Link>
           </div>

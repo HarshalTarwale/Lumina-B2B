@@ -25,8 +25,9 @@ export async function GET(request: NextRequest, context: Ctx) {
       if (!(authError instanceof UnauthorizedError) || !invoiceAccessToken) {
         throw authError;
       }
-      const access = await verifyInvoiceAccessToken(invoiceAccessToken);
-      if (access.orderId !== id) {
+      // An expired or tampered link is "not allowed" (401), not a server error.
+      const access = await verifyInvoiceAccessToken(invoiceAccessToken).catch(() => null);
+      if (!access || access.orderId !== id) {
         throw new UnauthorizedError();
       }
       const guestOrder = await prisma.order.findUnique({
@@ -43,7 +44,7 @@ export async function GET(request: NextRequest, context: Ctx) {
     }
 
     const buffer = await buildInvoicePdf(order);
-    const filename = `invoice-${order.id.slice(0, 8)}.pdf`;
+    const filename = `Lumina-invoice-${order.orderNumber.replace(/[^A-Za-z0-9-]/g, "")}.pdf`;
     const body = new Uint8Array(buffer);
     return new NextResponse(body, {
       status: 200,

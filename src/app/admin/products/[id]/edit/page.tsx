@@ -1,16 +1,16 @@
 import { DashboardShell } from "@/components/DashboardShell";
 import { ProductMetaForm } from "@/components/ProductMetaForm";
 import { VariantManager } from "@/components/VariantManager";
-import { getSession } from "@/lib/auth/get-session";
+import { getSession, redirectToSignIn } from "@/lib/auth/get-session";
 import { prisma } from "@/lib/db";
-import { redirect, notFound } from "next/navigation";
+import { notFound } from "next/navigation";
 
 type Props = { params: Promise<{ id: string }> };
 
 export default async function EditProductPage({ params }: Props) {
   const session = await getSession();
   if (!session || session.role !== "ADMIN") {
-    redirect("/login");
+    redirectToSignIn();
   }
   const { id } = await params;
   const product = await prisma.product.findUnique({

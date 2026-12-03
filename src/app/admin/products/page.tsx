@@ -2,14 +2,13 @@ import Link from "next/link";
 import { DashboardShell } from "@/components/DashboardShell";
 import { AdminProductsTable } from "@/components/AdminProductsTable";
 import { PageHeader } from "@/components/PageHeader";
-import { getSession } from "@/lib/auth/get-session";
+import { getSession, redirectToSignIn } from "@/lib/auth/get-session";
 import { listAllProductsAdmin, getProductStats } from "@/server/services/product.service";
-import { redirect } from "next/navigation";
 
 export default async function AdminProductsPage() {
   const session = await getSession();
   if (!session || session.role !== "ADMIN") {
-    redirect("/login");
+    redirectToSignIn();
   }
 
   const [data, stats] = await Promise.all([

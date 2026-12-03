@@ -2,11 +2,14 @@ import { CatalogCart } from "@/components/CatalogCart";
 import { DashboardShell } from "@/components/DashboardShell";
 import { GuestShell } from "@/components/GuestShell";
 import { PageHeader } from "@/components/PageHeader";
-import { getSession } from "@/lib/auth/get-session";
+import { getSession, redirectToSignIn } from "@/lib/auth/get-session";
 
 export async function CatalogShopPage() {
   const session = await getSession();
   const isCustomer = session?.role === "CUSTOMER";
+  // The proxy only lets signed-in users reach the catalog; no valid session here means the account was
+  // rejected or removed since the cookie was issued, so clear it and ask them to sign in again.
+  if (!isCustomer) redirectToSignIn("/catalog");
 
   const inner = (
     <>

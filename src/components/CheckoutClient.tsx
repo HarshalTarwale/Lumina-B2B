@@ -8,10 +8,12 @@ import {
   clearResumeInfo,
   readCartPayload,
   readResumeInfo,
+  writeCartPayload,
   type CartLineMeta,
 } from "@/lib/cart-storage";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { InvoicePdfLink } from "@/components/InvoicePdfLink";
+import { fetchLiveCatalog, reconcileCart } from "@/lib/refresh-cart";
 
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
@@ -43,6 +45,7 @@ export function CheckoutClient({ isCustomer, initialCustomer }: { isCustomer: bo
   const [notice, setNotice] = useState<string | null>(null);
   const [resumedId, setResumedId] = useState<string | null>(null);
   const [invoiceAccessToken, setInvoiceAccessToken] = useState<string | null>(null);
+  const [priceNotice, setPriceNotice] = useState<string | null>(null);
   const [customer, setCustomer] = useState({
     name: initialCustomer?.name ?? "",
     businessName: initialCustomer?.businessName ?? "",
@@ -57,6 +60,8 @@ export function CheckoutClient({ isCustomer, initialCustomer }: { isCustomer: bo
     const p = readCartPayload();
     const items = (p?.items ?? []).filter((i) => i.quantity > 0);
     setLines(items);
+    // The cart is stored in the browser: re-price it so the total shown is what will be charged.
+    if (items.length > 0) void syncWithCatalog(items);
     const resume = readResumeInfo();
     if (resume) {
       setResumedId(resume.savedOrderId);
@@ -73,6 +78,18 @@ export function CheckoutClient({ isCustomer, initialCustomer }: { isCustomer: bo
       }));
     }
   }, []);
+
+  async function syncWithCatalog(current: CartLineMeta[]) {
+    try {
+      const r = reconcileCart(current, await fetchLiveCatalog());
+      setLines(r.lines);
+      writeCartPayload({ items: r.lines });
+      setPriceNotice(r.notice);
+      return r.notice;
+    } catch {
+      return null; // keep the stored cart; the server still prices the order itself
+    }
+  }
 
   const total = useMemo(() => {
     let t = 0;
@@ -181,6 +198,9 @@ export function CheckoutClient({ isCustomer, initialCustomer }: { isCustomer: bo
     } catch (e) {
       setShowPlaceModal(false);
       setError(e instanceof Error ? e.message : "Order failed");
+      // Stock or prices may have changed while the client was on this page: refresh so they can retry.
+      const changed = await syncWithCatalog(lines);
+      if (changed) setConfirmStep(false);
     } finally {
       setSubmitting(false);
     }
@@ -207,7 +227,7 @@ export function CheckoutClient({ isCustomer, initialCustomer }: { isCustomer: bo
               Open profile
             </button>
           ) : null}
-          <button type="button" onClick={() => router.push("/")} className="btn-primary">
+          <button type="button" onClick={() => router.push("/catalog")} className="btn-primary">
             Continue shopping
           </button>
         </div>
@@ -219,7 +239,7 @@ export function CheckoutClient({ isCustomer, initialCustomer }: { isCustomer: bo
     return (
       <div className="card-dashboard p-8 text-center sm:p-10">
         <p className="mt-3 text-2xl font-semibold tracking-[-0.05em] text-foreground">Cart is empty</p>
-        <button type="button" onClick={() => router.push("/")} className="btn-primary mt-4">
+        <button type="button" onClick={() => router.push("/catalog")} className="btn-primary mt-4">
           Browse catalog
         </button>
       </div>
@@ -230,6 +250,7 @@ export function CheckoutClient({ isCustomer, initialCustomer }: { isCustomer: bo
     <div className="space-y-8">
       {error ? <p className="alert-error">{error}</p> : null}
       {notice ? <p className="rounded-[10px] border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">{notice}</p> : null}
+      {priceNotice ? <p className="rounded-[10px] border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">{priceNotice}</p> : null}
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -373,6 +394,7 @@ export function CheckoutClient({ isCustomer, initialCustomer }: { isCustomer: bo
                 value={customer.customerReference}
                 onChange={(e) => setCustomer((prev) => ({ ...prev, customerReference: e.target.value }))}
                 placeholder="Your internal PO or reference number"
+                maxLength={100}
               />
             </div>
             <div className="space-y-1.5 sm:col-span-2">
@@ -386,7 +408,9 @@ export function CheckoutClient({ isCustomer, initialCustomer }: { isCustomer: bo
                 onChange={(e) => setCustomer((prev) => ({ ...prev, notes: e.target.value }))}
                 placeholder="Exact window sizes (width × drop per window), opening direction, delivery window, dock instructions…"
                 rows={4}
+                maxLength={2000}
               />
+              <p className="text-right text-[11px] text-muted-foreground">{customer.notes.length}/2000</p>
             </div>
           </div>
         </section>
@@ -452,7 +476,7 @@ export function CheckoutClient({ isCustomer, initialCustomer }: { isCustomer: bo
             <p className="mt-2 text-2xl font-semibold tabular-nums tracking-[-0.05em] text-foreground">${total.toFixed(2)}</p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-            <button type="button" onClick={() => router.push("/")} className="btn-secondary w-full sm:w-auto">
+            <button type="button" onClick={() => router.push("/cart")} className="btn-secondary w-full sm:w-auto">
               Edit cart
             </button>
             <button

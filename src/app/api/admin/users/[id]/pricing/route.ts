@@ -8,6 +8,9 @@ import { connectionErrorResponse } from "@/lib/prisma-errors";
 import { AppError } from "@/server/errors";
 import { sendPricingUpdatedEmail, type PriceChange } from "@/lib/email";
 import { notifyInBackground } from "@/server/services/notification.service";
+import { clientPricingSchema } from "@/server/validation/schemas";
+import { applyClientPricing } from "@/server/services/client-pricing.service";
+import { ZodError } from "zod";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -57,13 +60,8 @@ export async function PUT(request: NextRequest, context: Ctx) {
   try {
     await requireAdmin(request);
     const { id } = await context.params;
-    const body: {
-      discount?: number | null;
-      overrides?: { variantId: string; price: number }[];
-      blockedProductIds?: string[];
-      /** Email the client about price changes (default true) */
-      notifyClient?: boolean;
-    } = await request.json();
+    // notifyClient: email the client about price changes (default true)
+    const body = clientPricingSchema.parse(await request.json());
 
     const exists = await prisma.user.findFirst({
       where: { id, role: UserRole.CUSTOMER },
@@ -73,37 +71,12 @@ export async function PUT(request: NextRequest, context: Ctx) {
     const oldDiscount = exists.pricingDiscount;
     const oldOverrides = new Map(exists.priceOverrides.map((o) => [o.variantId, o.price]));
 
-    await prisma.user.update({
-      where: { id },
-      data: {
-        pricingDiscount:
-          body.discount != null && body.discount > 0
-            ? new Prisma.Decimal(body.discount)
-            : null,
-      },
+    await applyClientPricing(id, {
+      // This screen always sends the full discount field: absent means "no discount".
+      discount: body.discount ?? null,
+      overrides: body.overrides,
+      blockedProductIds: body.blockedProductIds,
     });
-
-    if (body.overrides !== undefined) {
-      await prisma.clientPriceOverride.deleteMany({ where: { userId: id } });
-      if (body.overrides.length > 0) {
-        await prisma.clientPriceOverride.createMany({
-          data: body.overrides.map((o) => ({
-            userId: id,
-            variantId: o.variantId,
-            price: new Prisma.Decimal(o.price),
-          })),
-        });
-      }
-    }
-
-    if (body.blockedProductIds !== undefined) {
-      await prisma.clientProductBlock.deleteMany({ where: { userId: id } });
-      if (body.blockedProductIds.length > 0) {
-        await prisma.clientProductBlock.createMany({
-          data: body.blockedProductIds.map((productId) => ({ userId: id, productId })),
-        });
-      }
-    }
 
     if (body.notifyClient !== false) {
       const changes: PriceChange[] = [];
@@ -145,6 +118,7 @@ export async function PUT(request: NextRequest, context: Ctx) {
 
     return jsonOk({ ok: true });
   } catch (e) {
+    if (e instanceof ZodError) return jsonError("Validation failed", 400, e.flatten());
     if (e instanceof AppError) return jsonError(e.message, e.statusCode);
     const conn = connectionErrorResponse(e);
     if (conn) { console.error(e); return jsonError(conn.message, conn.status); }

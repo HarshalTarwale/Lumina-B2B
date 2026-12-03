@@ -80,8 +80,9 @@ pdfkit for invoices, Resend for email.
    npm run db:seed
    ```
 
-   The seed recreates one admin and one approved demo customer from `ADMIN_*` / `CUSTOMER_*` in `.env`, and
-   loads the Lumina trade catalog (19 products across Blackout Blinds, Top-Down & Split Blinds,
+   The seed creates the admin and an approved demo customer from `ADMIN_*` / `CUSTOMER_*` in `.env`
+   (set `SEED_DEMO_CUSTOMER=false` to skip the demo customer), and loads the Lumina trade catalog. It is safe
+   to run again: existing accounts, products, prices and stock are never changed or deleted. It loads (19 products across Blackout Blinds, Top-Down & Split Blinds,
    Frames & Fitting, Samples & Display). Optionally, put `prisma/Products.xlsx` (columns **Category**,
    **ProductName**, **Price**, **Stock**, optional **Size**, **Unit**) to import more products.
 
@@ -106,7 +107,9 @@ pdfkit for invoices, Resend for email.
 - Fill in the real company details in `src/lib/site.ts` (address, phone, tax ID, bank details): they print on every invoice.
 - Review the trade prices and size bands in the admin (or in `prisma/seed.ts` before seeding).
 - Verify the sender domain in Resend, then set `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO` and `ADMIN_NOTIFICATION_EMAIL`.
-- Set `NEXT_PUBLIC_BASE_URL` to the portal's public URL (used in email links).
+- Set `NEXT_PUBLIC_BASE_URL` to the portal's public URL (used in email links). It is read when the site is
+  built, so redeploy after setting or changing it.
+- Rejecting a client signs them out immediately (sessions are re-checked against the account on every request).
 
 ## Project structure
 

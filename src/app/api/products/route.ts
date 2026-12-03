@@ -23,6 +23,11 @@ export async function GET(request: NextRequest) {
 
     const auth = await requireAuth(request).catch(() => null);
     if (auth?.role === "ADMIN") {
+      // Admin building an order for a client: show that client's prices (active products only).
+      const clientId = typeof q.clientId === "string" ? q.clientId.trim() : "";
+      if (clientId) {
+        return jsonOk(await listProductsForClient(clientId, categoryName, { includeBlocked: true }));
+      }
       const result = categoryName
         ? await listProductsPublic(page, limit, categoryName)
         : await listProductsAdmin(page, limit);

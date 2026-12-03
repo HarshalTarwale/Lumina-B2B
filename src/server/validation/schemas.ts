@@ -122,7 +122,7 @@ export const createOrderSchema = z.object({
     email: z.string().trim().email().max(320),
     phone: z.string().trim().min(6).max(40),
     city: z.string().trim().min(1).max(120),
-    notes: z.string().trim().max(500).optional().default(""),
+    notes: z.string().trim().max(2000, "Order notes can be at most 2000 characters").optional().default(""),
     customerReference: z.string().trim().max(100).optional(),
   }),
 });
@@ -142,6 +142,27 @@ export const profilePatchSchema = z.object({
   postcode: z.string().trim().max(20).optional().nullable(),
   invoiceAddress: z.string().trim().max(8000).optional().nullable(),
   deliveryAddress: z.string().trim().max(8000).optional().nullable(),
+});
+
+/** Client pricing set by an admin (approve + pricing screens). */
+export const clientPricingSchema = z.object({
+  discount: z
+    .number({ message: "Discount must be a number" })
+    .min(0, "Discount can't be negative")
+    .max(100, "Discount can't be more than 100%")
+    .nullable()
+    .optional(),
+  overrides: z
+    .array(
+      z.object({
+        variantId: z.string().min(1),
+        price: z.number({ message: "Custom price must be a number" }).positive("Custom price must be more than $0").max(1_000_000_000),
+      })
+    )
+    .max(10_000)
+    .optional(),
+  blockedProductIds: z.array(z.string().min(1)).max(10_000).optional(),
+  notifyClient: z.boolean().optional(),
 });
 
 export const adminCreateOrderSchema = createOrderSchema.extend({
@@ -172,7 +193,7 @@ export const saveOrderSchema = z.object({
     email: z.string().trim().max(320).optional(),
     phone: z.string().trim().max(40).optional(),
     city: z.string().trim().max(120).optional(),
-    notes: z.string().trim().max(500).optional(),
+    notes: z.string().trim().max(2000).optional(),
     customerReference: z.string().trim().max(100).optional(),
   }),
 });

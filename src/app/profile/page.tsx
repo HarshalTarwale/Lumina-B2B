@@ -1,10 +1,9 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { DashboardShell } from "@/components/DashboardShell";
 import { OrderStatusBadge } from "@/components/OrderStatusBadge";
 import { PageHeader } from "@/components/PageHeader";
 import { ProfileDetailsForm } from "@/components/ProfileDetailsForm";
-import { getSession } from "@/lib/auth/get-session";
+import { getSession, redirectToSignIn } from "@/lib/auth/get-session";
 import { prisma } from "@/lib/db";
 import { serializeOrderRow } from "@/server/serialize";
 import { listMyOrders } from "@/server/services/order.service";
@@ -12,7 +11,7 @@ import { listMyOrders } from "@/server/services/order.service";
 export default async function ProfilePage() {
   const session = await getSession();
   if (!session || session.role !== "CUSTOMER") {
-    redirect("/login?next=/profile");
+    redirectToSignIn("/profile");
   }
 
   const user = await prisma.user.findUnique({
@@ -29,12 +28,13 @@ export default async function ProfilePage() {
     },
   });
   if (!user) {
-    redirect("/login?next=/profile");
+    redirectToSignIn("/profile");
   }
 
   const { data } = await listMyOrders(session.sub, 1, 5);
   const recent = data.map(serializeOrderRow);
-  const totalSpent = recent.reduce((sum, o) => sum + Number(o.totalAmount), 0);
+  // Credited orders were reversed, so they are left out of the value.
+  const totalSpent = recent.filter((o) => !o.isCredited).reduce((sum, o) => sum + Number(o.totalAmount), 0);
   const headerLabel = user.name?.trim() || user.email;
 
   return (
@@ -45,7 +45,7 @@ export default async function ProfilePage() {
           title="Profile and order history"
           subtitle={headerLabel}
           actions={
-            <Link href="/" className="btn-primary w-full lg:w-auto">
+            <Link href="/catalog" className="btn-primary w-full lg:w-auto">
               Place new order
             </Link>
           }
@@ -82,7 +82,7 @@ export default async function ProfilePage() {
         {recent.length === 0 ? (
           <div className="card-dashboard flex flex-col items-center justify-center px-6 py-16 text-center">
             <p className="mt-1 text-xl font-semibold tracking-[-0.04em] text-foreground">No orders yet</p>
-            <Link href="/" className="btn-primary mt-5">
+            <Link href="/catalog" className="btn-primary mt-5">
               Browse catalog
             </Link>
           </div>
@@ -104,7 +104,7 @@ export default async function ProfilePage() {
                     </div>
                     <div className="flex items-center gap-3">
                       <OrderStatusBadge status={o.status} />
-                      <p className="font-semibold tabular-nums">${o.totalAmount}</p>
+                      <p className="font-semibold tabular-nums">{o.isCredited ? <span className="text-destructive">Credited</span> : `$${o.totalAmount}`}</p>
                       <Link href={`/orders/${o.id}`} className="text-sm font-semibold text-primary hover:underline">
                         Open
                       </Link>

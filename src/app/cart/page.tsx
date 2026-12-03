@@ -1,8 +1,7 @@
-import { redirect } from "next/navigation";
 import { DashboardShell } from "@/components/DashboardShell";
 import { PageHeader } from "@/components/PageHeader";
 import { CartReviewClient } from "@/components/CartReviewClient";
-import { getSession } from "@/lib/auth/get-session";
+import { getSession, redirectToSignIn } from "@/lib/auth/get-session";
 
 export default async function CartPage({
   searchParams,
@@ -11,7 +10,7 @@ export default async function CartPage({
 }) {
   const session = await getSession();
   if (!session || session.role !== "CUSTOMER") {
-    redirect("/login?next=/cart");
+    redirectToSignIn("/cart");
   }
 
   const sp = await searchParams;

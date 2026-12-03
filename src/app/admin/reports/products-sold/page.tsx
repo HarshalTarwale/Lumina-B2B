@@ -1,8 +1,7 @@
 import { DashboardShell } from "@/components/DashboardShell";
 import { PageHeader } from "@/components/PageHeader";
-import { getSession } from "@/lib/auth/get-session";
+import { getSession, redirectToSignIn } from "@/lib/auth/get-session";
 import { getProductsSold } from "@/server/services/product.service";
-import { redirect } from "next/navigation";
 
 type SortField = "product" | "category" | "units" | "revenue";
 type SortDirection = "asc" | "desc";
@@ -16,7 +15,7 @@ function SortHeader({ field, label, activeField, direction }: { field: SortField
 export default async function ProductsSoldReportPage({ searchParams }: { searchParams: Promise<{ sort?: string; direction?: string }> }) {
   const session = await getSession();
   if (!session || session.role !== "ADMIN") {
-    redirect("/login");
+    redirectToSignIn();
   }
 
   const query = await searchParams;

@@ -40,19 +40,28 @@ export async function createOrder(items: OrderLineInput[], customer: OrderCustom
   // Load client pricing if authenticated
   let clientDiscount: Prisma.Decimal | null = null;
   const clientOverrideMap = new Map<string, Prisma.Decimal>(); // variantId → price
+  const blockedProductIds = new Set<string>();
   if (userId) {
     const clientUser = await prisma.user.findUnique({
       where: { id: userId },
       select: {
+        role: true,
         pricingDiscount: true,
         priceOverrides: { select: { variantId: true, price: true } },
+        productBlocks: { select: { productId: true } },
       },
     });
-    if (clientUser) {
-      clientDiscount = clientUser.pricingDiscount;
-      for (const o of clientUser.priceOverrides) {
-        clientOverrideMap.set(o.variantId, o.price);
-      }
+    if (!clientUser || clientUser.role !== "CUSTOMER") {
+      throw new NotFoundError("Client not found");
+    }
+    clientDiscount = clientUser.pricingDiscount;
+    for (const o of clientUser.priceOverrides) {
+      clientOverrideMap.set(o.variantId, o.price);
+    }
+    // Products the admin has hidden from this client cannot be bought by them. An admin placing the
+    // order on their behalf (allowManualPrices) may still add them deliberately.
+    if (!allowManualPrices) {
+      for (const b of clientUser.productBlocks) blockedProductIds.add(b.productId);
     }
   }
 
@@ -80,8 +89,12 @@ export async function createOrder(items: OrderLineInput[], customer: OrderCustom
 
   for (const line of items) {
     const product = productById.get(line.productId);
-    if (!product) {
-      throw new NotFoundError(`Product not found: ${line.productId}`);
+    if (!product || blockedProductIds.has(line.productId)) {
+      throw new AppError(
+        "One of the products in your cart is no longer available. Please refresh your cart and try again.",
+        409,
+        "PRODUCT_UNAVAILABLE"
+      );
     }
 
     let variant = line.variantId ? product.variants.find((v) => v.id === line.variantId) : undefined;

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { DashboardShell } from "@/components/DashboardShell";
 import { InvoicePdfLink } from "@/components/InvoicePdfLink";
 import { OrderStatusBadge } from "@/components/OrderStatusBadge";
@@ -8,7 +8,7 @@ import { PaymentStatusBadge } from "@/components/PaymentStatusBadge";
 import { PaymentStatusSelect } from "@/components/PaymentStatusSelect";
 import { PageHeader } from "@/components/PageHeader";
 import { IssueOrderCreditNoteButton } from "@/components/IssueOrderCreditNoteButton";
-import { getSession } from "@/lib/auth/get-session";
+import { getSession, redirectToSignIn } from "@/lib/auth/get-session";
 import { getOrderById } from "@/server/services/order.service";
 import { serializeOrder } from "@/server/serialize";
 
@@ -19,7 +19,7 @@ type Props = {
 export default async function AdminOrderDetailPage({ params }: Props) {
   const session = await getSession();
   if (!session || session.role !== "ADMIN") {
-    redirect("/login");
+    redirectToSignIn();
   }
 
   const { id } = await params;

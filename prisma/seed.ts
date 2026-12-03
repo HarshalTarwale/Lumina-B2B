@@ -234,11 +234,8 @@ async function seedFromProductsXlsx(filePath: string) {
     });
 
     if (existing) {
-      await prisma.productVariant.updateMany({
-        where: { productId: existing.id },
-        data: { stock: IMPORT_STOCK },
-      });
-      console.log(`Updated stock to ${IMPORT_STOCK} for all variants: ${g.product}`);
+      // Never overwrite live stock: an existing product is left exactly as it is.
+      console.log(`Already exists, left unchanged: ${g.product}`);
       continue;
     }
 
@@ -288,8 +285,8 @@ async function upsertCatalogProducts(category: string, items: SeedProduct[]) {
   for (const item of items) {
     const existing = await prisma.product.findFirst({ where: { name: item.name, categoryId: cat.id } });
     if (existing) {
-      await prisma.productVariant.updateMany({ where: { productId: existing.id }, data: { stock: IMPORT_STOCK } });
-      console.log(`${category}: updated stock for ${item.name}`);
+      // Never overwrite live stock or prices: an existing product is left exactly as it is.
+      console.log(`${category}: already exists, left unchanged: ${item.name}`);
       continue;
     }
     await prisma.product.create({
@@ -432,15 +429,13 @@ async function main() {
   const passwordHash = await bcrypt.hash(adminPassword, 12);
   const customerPasswordHash = await bcrypt.hash(customerPassword, 12);
 
-  // Reset all existing users and create exactly one admin + one customer.
-  await prisma.$transaction(async (tx) => {
-    await tx.order.updateMany({
-      where: { userId: { not: null } },
-      data: { userId: null },
-    });
-    await tx.user.deleteMany();
-
-    await tx.user.create({
+  // Safe to run more than once: accounts that already exist are never changed or deleted, so running
+  // the seed again on a live site cannot remove clients, unlink orders or reset passwords.
+  const existingAdmin = await prisma.user.findUnique({ where: { email: adminEmail } });
+  if (existingAdmin) {
+    console.log(`Admin already exists, left unchanged: ${adminEmail}`);
+  } else {
+    await prisma.user.create({
       data: {
         name: adminName,
         email: adminEmail,
@@ -450,8 +445,16 @@ async function main() {
         approved: true,
       },
     });
+    console.log(`Created admin: ${adminName} <${adminEmail}>`);
+  }
 
-    await tx.user.create({
+  // SEED_DEMO_CUSTOMER=false skips the demo trade buyer (recommended for the live site).
+  if (process.env.SEED_DEMO_CUSTOMER === "false") {
+    console.log("SEED_DEMO_CUSTOMER=false: demo customer not created.");
+  } else if (await prisma.user.findUnique({ where: { email: customerEmail } })) {
+    console.log(`Demo customer already exists, left unchanged: ${customerEmail}`);
+  } else {
+    await prisma.user.create({
       data: {
         name: customerName,
         email: customerEmail,
@@ -467,13 +470,8 @@ async function main() {
         invoiceAddress: ["Northwind Interiors LLC", "200 Congress Ave", "Austin, TX 78701"].join("\n"),
       },
     });
-  });
-
-  console.log(`Created admin user: ${adminName} <${adminEmail}>`);
-  console.log(`Created customer user: ${customerName} <${customerEmail}>`);
-  console.log("Sign in credentials:");
-  console.log(`- Admin: ${adminEmail} / ${adminPassword}`);
-  console.log(`- Customer: ${customerEmail} / ${customerPassword}`);
+    console.log(`Created demo customer: ${customerName} <${customerEmail}> / ${customerPassword}`);
+  }
 
   await seedBlackoutBlinds();
   await seedSpecialtyOpenings();

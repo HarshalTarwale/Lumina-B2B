@@ -23,7 +23,7 @@ async function sendEmail({ to, subject, html }: EmailPayload): Promise<void> {
   if (recipients.length === 0) return;
 
   if (!process.env.RESEND_API_KEY) {
-    const firstLink = html.match(/href="([^"]+)"/)?.[1];
+    const firstLink = html.match(/href="(https?:[^"]+)"/)?.[1];
     console.info(
       `[email:dev] RESEND_API_KEY not set — not sent.\n  to: ${recipients.join(", ")}\n  subject: ${subject}${
         firstLink ? `\n  link: ${firstLink}` : ""
@@ -56,9 +56,14 @@ export function adminNotificationRecipients(): string[] {
     .filter(Boolean);
 }
 
-/** Public URL of the portal, used to build links in emails. */
+/**
+ * Public URL of the portal, used to build links in emails.
+ * NEXT_PUBLIC_ values are fixed when the site is built: after setting or changing it in Vercel,
+ * redeploy. When it is not set, the URL the request came in on is used instead.
+ */
 export function portalBaseUrl(fallback?: string): string {
-  return (process.env.NEXT_PUBLIC_BASE_URL || fallback || "http://localhost:3000").replace(/\/$/, "");
+  const configured = process.env.NEXT_PUBLIC_BASE_URL?.trim();
+  return (configured || fallback || "http://localhost:3000").replace(/\/$/, "");
 }
 
 /* -------------------------------------------------------------------------------------------------

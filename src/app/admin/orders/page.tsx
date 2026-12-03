@@ -4,10 +4,9 @@ import { DashboardShell } from "@/components/DashboardShell";
 import { OrderStatusSelect } from "@/components/OrderStatusSelect";
 import { PaymentStatusSelect } from "@/components/PaymentStatusSelect";
 import { PageHeader } from "@/components/PageHeader";
-import { getSession } from "@/lib/auth/get-session";
+import { getSession, redirectToSignIn } from "@/lib/auth/get-session";
 import { listAllOrders } from "@/server/services/order.service";
 import { serializeOrder } from "@/server/serialize";
-import { redirect } from "next/navigation";
 
 function dateLabel(iso: string): string {
   const d = new Date(iso);
@@ -36,7 +35,7 @@ export default async function AdminOrdersPage({
 }) {
   const session = await getSession();
   if (!session || session.role !== "ADMIN") {
-    redirect("/login");
+    redirectToSignIn();
   }
 
   const sp = await searchParams;

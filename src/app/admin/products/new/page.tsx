@@ -1,12 +1,11 @@
 import { DashboardShell } from "@/components/DashboardShell";
 import { ProductCreateForm } from "@/components/ProductCreateForm";
-import { getSession } from "@/lib/auth/get-session";
-import { redirect } from "next/navigation";
+import { getSession, redirectToSignIn } from "@/lib/auth/get-session";
 
 export default async function NewProductPage() {
   const session = await getSession();
   if (!session || session.role !== "ADMIN") {
-    redirect("/login");
+    redirectToSignIn();
   }
   return (
     <DashboardShell role="ADMIN">

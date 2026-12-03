@@ -307,12 +307,14 @@ function ApproveModal({
       setError("Discount must be between 0 and 100");
       return;
     }
+    const validOverrides = overrides.map((o) => ({ variantId: o.variantId, price: Number(o.price) }));
+    if (validOverrides.some((o) => !Number.isFinite(o.price) || o.price <= 0)) {
+      setError("Custom prices must be numbers above $0. Clear the field to use the standard price.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      const validOverrides = overrides
-        .map((o) => ({ variantId: o.variantId, price: parseFloat(o.price) }))
-        .filter((o) => !isNaN(o.price) && o.price >= 0);
 
       await apiJson(`/api/admin/users/${client.id}/approve`, {
         method: "POST",
@@ -381,6 +383,7 @@ function PricingModal({
   const [overrides, setOverrides] = useState<VariantOverride[]>([]);
   const [blockedProductIds, setBlockedProductIds] = useState<Set<string>>(new Set());
   const [notifyClient, setNotifyClient] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -397,7 +400,10 @@ function PricingModal({
         setOverrides(pricingRes.overrides.map((o) => ({ variantId: o.variantId, price: o.price })));
         setBlockedProductIds(new Set(pricingRes.blockedProductIds));
       })
-      .catch(() => {})
+      .catch((e) => {
+        setLoadFailed(true);
+        setError(`Could not load this client's current pricing (${e instanceof Error ? e.message : "network error"}). Close and try again — saving now could erase their prices.`);
+      })
       .finally(() => setLoadingProducts(false));
   }, [client.id]);
 
@@ -428,12 +434,14 @@ function PricingModal({
       setError("Discount must be between 0 and 100");
       return;
     }
+    const validOverrides = overrides.map((o) => ({ variantId: o.variantId, price: Number(o.price) }));
+    if (validOverrides.some((o) => !Number.isFinite(o.price) || o.price <= 0)) {
+      setError("Custom prices must be numbers above $0. Clear the field to use the standard price.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      const validOverrides = overrides
-        .map((o) => ({ variantId: o.variantId, price: parseFloat(o.price) }))
-        .filter((o) => !isNaN(o.price) && o.price >= 0);
 
       await apiJson(`/api/admin/users/${client.id}/pricing`, {
         method: "PUT",
@@ -492,7 +500,7 @@ function PricingModal({
         <button type="button" onClick={onClose} className="btn-secondary h-9 px-4 text-sm">
           Cancel
         </button>
-        <button type="button" disabled={busy} onClick={submit} className="btn-primary h-9 px-4 text-sm">
+        <button type="button" disabled={busy || loadingProducts || loadFailed} onClick={submit} className="btn-primary h-9 px-4 text-sm">
           {busy ? "Saving…" : "Save pricing"}
         </button>
       </div>

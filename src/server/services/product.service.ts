@@ -88,7 +88,11 @@ export function serializeProductListRow(
   };
 }
 
-export async function listProductsForClient(userId: string, categoryName?: string) {
+/**
+ * Active products priced for one client. Hidden products are left out, unless `includeBlocked`
+ * (an admin building an order on the client's behalf may still add them deliberately).
+ */
+export async function listProductsForClient(userId: string, categoryName?: string, opts: { includeBlocked?: boolean } = {}) {
   const where: Prisma.ProductWhereInput = {
     isActive: true,
     ...(categoryName
@@ -113,7 +117,7 @@ export async function listProductsForClient(userId: string, categoryName?: strin
   ]);
 
   const blockedIds = new Set((clientUser?.productBlocks ?? []).map((b) => b.productId));
-  const items = allItems.filter((p) => !blockedIds.has(p.id));
+  const items = opts.includeBlocked ? allItems : allItems.filter((p) => !blockedIds.has(p.id));
   const total = items.length;
 
   const overrideMap = new Map<string, Prisma.Decimal>();
@@ -290,7 +294,7 @@ export async function createProduct(input: {
       },
     },
     include: { category: true, variants: variantInclude },
-  });
+  }).catch(rethrowDuplicateCode);
 }
 
 export async function updateProduct(
@@ -324,14 +328,37 @@ export async function updateProduct(
     where: { id },
     data,
     include: { category: true, variants: variantInclude },
-  });
+  }).catch(rethrowDuplicateCode);
   return p;
 }
 
 export async function deleteProduct(id: string) {
   const existing = await prisma.product.findUnique({ where: { id } });
   if (!existing) throw new NotFoundError("Product not found");
+  // Orders and credit notes keep a link to the product, so a product with history cannot be removed.
+  const [orderLines, creditNotes] = await Promise.all([
+    prisma.orderItem.count({ where: { productId: id } }),
+    prisma.productCreditNote.count({ where: { productId: id } }),
+  ]);
+  if (orderLines > 0 || creditNotes > 0) {
+    throw new AppError(
+      "This product appears on past orders or credit notes, so it can't be deleted. Deactivate it instead to hide it from the catalog.",
+      409,
+      "PRODUCT_IN_USE"
+    );
+  }
   await prisma.product.delete({ where: { id } });
+}
+
+/** Turns a duplicate product code (unique constraint) into a readable error. */
+function rethrowDuplicateCode(e: unknown): never {
+  if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+    throw new AppError("Another product already uses this product code. Choose a different code.", 409, "DUPLICATE_CODE");
+  }
+  if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2003") {
+    throw new AppError("The selected category no longer exists. Reload the page and pick a category.", 400, "BAD_CATEGORY");
+  }
+  throw e;
 }
 
 export async function createVariant(
@@ -442,9 +469,12 @@ export async function deleteVariant(productId: string, variantId: string) {
     throw new AppError("Cannot delete the last variant", 400, "LAST_VARIANT");
   }
 
-  const orderCount = await prisma.orderItem.count({ where: { variantId } });
-  if (orderCount > 0) {
-    throw new AppError("Variant used on past orders — cannot delete", 409, "VARIANT_IN_USE");
+  const [orderCount, creditCount] = await Promise.all([
+    prisma.orderItem.count({ where: { variantId } }),
+    prisma.productCreditNote.count({ where: { variantId } }),
+  ]);
+  if (orderCount > 0 || creditCount > 0) {
+    throw new AppError("Variant used on past orders or credit notes — cannot delete", 409, "VARIANT_IN_USE");
   }
 
   await prisma.productVariant.delete({ where: { id: variantId } });

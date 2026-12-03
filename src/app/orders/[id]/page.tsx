@@ -5,10 +5,10 @@ import { OrderPlacedBanner } from "@/components/OrderPlacedBanner";
 import { OrderStatusBadge } from "@/components/OrderStatusBadge";
 import { PaymentStatusBadge } from "@/components/PaymentStatusBadge";
 import { ReorderButton } from "@/components/ReorderButton";
-import { getSession } from "@/lib/auth/get-session";
+import { getSession, redirectToSignIn } from "@/lib/auth/get-session";
 import { getOrderById } from "@/server/services/order.service";
 import { serializeOrder } from "@/server/serialize";
-import { redirect, notFound } from "next/navigation";
+import { notFound } from "next/navigation";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -18,7 +18,7 @@ type Props = {
 export default async function OrderDetailPage({ params, searchParams }: Props) {
   const session = await getSession();
   if (!session || session.role !== "CUSTOMER") {
-    redirect("/login");
+    redirectToSignIn();
   }
   const { id } = await params;
   const sp = await searchParams;
