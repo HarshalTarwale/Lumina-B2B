@@ -1,0 +1,307 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  // Same as DATABASE_URL on local Postgres. On Neon: pooled URL in DATABASE_URL, unpooled (non-pooler host) here for migrations.
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  ADMIN
+  CUSTOMER
+}
+
+enum UserStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum OrderStatus {
+  CREATED
+  SHIPPED
+  DELIVERED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+}
+
+enum VariantUnit {
+  PIECE
+  METER
+  BOX
+  ROLL
+}
+
+enum StockAdjustmentType {
+  INCREASE
+  DECREASE
+}
+
+enum StockAdjustmentReason {
+  MISSING
+  FOUND
+  MISPLACED
+  COUNTING_ERROR
+  OTHER
+}
+
+model User {
+  id          String   @id @default(cuid())
+  name        String
+  email       String   @unique
+  passwordHash String   @map("password_hash")
+  role        UserRole @default(CUSTOMER)
+  /** PENDING = awaiting admin review, APPROVED = can login, REJECTED = denied */
+  status      UserStatus @default(PENDING)
+  /** Legacy column kept for zero-downtime migration; derived from status */
+  approved    Boolean  @default(false)
+  /** Flat discount percentage applied to all list prices for this client (0–100) */
+  pricingDiscount Decimal? @map("pricing_discount") @db.Decimal(5, 2)
+  businessName String? @map("business_name")
+  phone       String?
+  city        String?
+  postcode    String?
+  invoiceAddress  String? @map("invoice_address") @db.Text
+  deliveryAddress String? @map("delivery_address") @db.Text
+  /** When true, admins can issue this client a product credit note even for a product they've never purchased (e.g. clients who also act as suppliers) */
+  allowCreditWithoutPurchase Boolean @default(false) @map("allow_credit_without_purchase")
+  passwordResetToken       String?   @unique @map("password_reset_token")
+  passwordResetTokenExpiry DateTime? @map("password_reset_token_expiry")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  orders Order[]
+  priceOverrides ClientPriceOverride[]
+  productBlocks  ClientProductBlock[]
+  productCreditNotes ProductCreditNote[]
+  savedOrders SavedOrder[]
+  adminOrderDrafts AdminOrderDraft[]
+
+  @@map("users")
+}
+
+/// An admin's in-progress "order for client", shared between admins. Not an order: no stock is touched.
+model AdminOrderDraft {
+  id        String   @id @default(cuid())
+  clientId  String   @map("client_id")
+  client    User     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  /// [{ productId, variantId, quantity, price?, refPrice? }]: price is the typed invoice price, refPrice the client's standard price when saved
+  items     Json
+  customer  Json
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([clientId])
+  @@map("admin_order_drafts")
+}
+
+/// A client's order saved for later. Not an order or invoice: no stock is reserved and no price is stored.
+model SavedOrder {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /** [{ productId, variantId, quantity }] — prices are recalculated when resumed */
+  items     Json
+  /** Checkout form fields (name, businessName, email, phone, city, notes, customerReference) */
+  customer  Json
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@map("saved_orders")
+}
+
+model ClientPriceOverride {
+  id        String         @id @default(cuid())
+  userId    String         @map("user_id")
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  variantId String         @map("variant_id")
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  price     Decimal        @db.Decimal(12, 2)
+  createdAt DateTime       @default(now()) @map("created_at")
+  updatedAt DateTime       @updatedAt @map("updated_at")
+
+  @@unique([userId, variantId])
+  @@index([userId])
+  @@map("client_price_overrides")
+}
+
+model ClientProductBlock {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String   @map("product_id")
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([userId, productId])
+  @@index([userId])
+  @@map("client_product_blocks")
+}
+
+model Category {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  createdAt DateTime  @default(now()) @map("created_at")
+  products  Product[]
+
+  @@map("categories")
+}
+
+model Product {
+  id          String           @id @default(cuid())
+  code        String?          @unique
+  name        String
+  categoryId  String           @map("category_id")
+  category    Category         @relation(fields: [categoryId], references: [id])
+  hasVariants Boolean          @default(false) @map("has_variants")
+  isActive    Boolean          @default(true) @map("is_active")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  variants      ProductVariant[]
+  orderItems    OrderItem[]
+  clientBlocks  ClientProductBlock[]
+  productCreditNotes ProductCreditNote[]
+
+  @@index([categoryId])
+  @@index([isActive])
+  @@map("products")
+}
+
+model ProductVariant {
+  id        String      @id @default(cuid())
+  productId String      @map("product_id")
+  product   Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  size      String
+  price     Decimal     @db.Decimal(12, 2)
+  stock     Int         @default(0)
+  unit      VariantUnit
+  unitDetail String?     @map("unit_detail")
+  currentCost Decimal    @default(0) @map("current_cost") @db.Decimal(12, 2)
+  sortOrder Int         @default(0) @map("sort_order")
+  createdAt DateTime    @default(now()) @map("created_at")
+  updatedAt DateTime    @updatedAt @map("updated_at")
+
+  orderItems     OrderItem[]
+  priceOverrides ClientPriceOverride[]
+  restocks       VariantRestock[]
+  stockAdjustments VariantStockAdjustment[]
+  productCreditNotes ProductCreditNote[]
+
+  @@index([productId])
+  @@map("product_variants")
+}
+
+model VariantRestock {
+  id            String         @id @default(cuid())
+  variantId     String         @map("variant_id")
+  variant       ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  quantity      Int
+  costPerUnit   Decimal        @map("cost_per_unit") @db.Decimal(12, 2)
+  purchasedAt   DateTime       @default(now()) @map("purchased_at")
+  note          String?
+  createdAt     DateTime       @default(now()) @map("created_at")
+
+  @@index([variantId])
+  @@map("variant_restocks")
+}
+
+model VariantStockAdjustment {
+  id        String                @id @default(cuid())
+  variantId String                @map("variant_id")
+  variant   ProductVariant        @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  type      StockAdjustmentType
+  quantity  Int
+  reason    StockAdjustmentReason
+  note      String?
+  createdAt DateTime              @default(now()) @map("created_at")
+
+  @@index([variantId])
+  @@map("variant_stock_adjustments")
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  orderNumber     String      @unique @map("order_number")
+  customerReference String?   @map("customer_reference")
+  userId          String?     @map("user_id")
+  user            User?       @relation(fields: [userId], references: [id])
+  status          OrderStatus @default(CREATED)
+  paymentStatus   PaymentStatus @default(UNPAID) @map("payment_status")
+  totalAmount     Decimal     @map("total_amount") @db.Decimal(12, 2)
+  customerName         String   @map("customer_name")
+  customerBusinessName String   @map("customer_business_name")
+  customerEmail        String   @map("customer_email")
+  customerPhone        String   @map("customer_phone")
+  customerCity         String   @map("customer_city")
+  customerNotes        String?  @map("customer_notes")
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+
+  items OrderItem[]
+  creditNote OrderCreditNote?
+
+  @@index([userId])
+  @@index([status])
+  @@index([paymentStatus])
+  @@map("orders")
+}
+
+model OrderCreditNote {
+  id               String   @id @default(cuid())
+  creditNoteNumber String   @unique @map("credit_note_number")
+  orderId          String   @unique @map("order_id")
+  order            Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  amount           Decimal  @db.Decimal(12, 2)
+  reason           String?
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("order_credit_notes")
+}
+
+/** A credit note for a specific product/variant, independent of any order — used when a client
+ *  (e.g. one who also supplies stock to us) is credited for stock without having purchased it. */
+model ProductCreditNote {
+  id               String         @id @default(cuid())
+  creditNoteNumber String         @unique @map("credit_note_number")
+  userId           String         @map("user_id")
+  user             User           @relation(fields: [userId], references: [id])
+  productId        String         @map("product_id")
+  product          Product        @relation(fields: [productId], references: [id])
+  variantId        String         @map("variant_id")
+  variant          ProductVariant @relation(fields: [variantId], references: [id])
+  quantity         Int
+  reason           String?
+  createdAt        DateTime       @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([variantId])
+  @@map("product_credit_notes")
+}
+
+model OrderItem {
+  id           String          @id @default(cuid())
+  orderId      String          @map("order_id")
+  order        Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId    String          @map("product_id")
+  product      Product         @relation(fields: [productId], references: [id])
+  variantId    String          @map("variant_id")
+  variant      ProductVariant  @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  productName  String          @map("product_name")
+  sizeSnapshot String?         @map("size_snapshot")
+  price        Decimal         @db.Decimal(12, 2)
+  quantity     Int
+  total        Decimal         @db.Decimal(12, 2)
+
+  @@index([orderId])
+  @@index([variantId])
+  @@map("order_items")
+}

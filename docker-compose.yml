@@ -1,0 +1,14 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: lumina_trade
+    ports:
+      - "5432:5432"
+    volumes:
+      - lumina_trade_pgdata:/var/lib/postgresql/data
+
+volumes:
+  lumina_trade_pgdata:

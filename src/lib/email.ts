@@ -1,0 +1,201 @@
+import { Resend } from "resend";
+import { SITE_BRAND, COMPANY_LETTERHEAD } from "@/lib/site";
+
+let resendClient: Resend | null = null;
+/** Created on first send so a missing RESEND_API_KEY doesn't break modules that merely import this file. */
+function getResend(): Resend {
+  if (!process.env.RESEND_API_KEY) {
+    throw new Error("RESEND_API_KEY is not set — email cannot be sent.");
+  }
+  resendClient ??= new Resend(process.env.RESEND_API_KEY);
+  return resendClient;
+}
+const resend = {
+  emails: {
+    send: (...args: Parameters<Resend["emails"]["send"]>) => getResend().emails.send(...args),
+  },
+};
+/** Sender address; its domain must be verified in Resend. */
+const FROM = process.env.EMAIL_FROM ?? `${SITE_BRAND} <noreply@luminablackoutblinds.com>`;
+
+function renderEmailLayout(opts: {
+  preheader: string;
+  heading: string;
+  bodyHtml: string;
+  cta?: { label: string; url: string };
+  footnote?: string;
+}): string {
+  const { preheader, heading, bodyHtml, cta, footnote } = opts;
+  return `
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0">${preheader}</div>
+    <div style="background:#f4f5f7;padding:40px 16px;font-family:Manrope,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto">
+        <tr>
+          <td style="background:#131720;border-radius:14px 14px 0 0;padding:22px 32px">
+            <span style="font-family:'Playfair Display',Georgia,'Times New Roman',serif;font-size:22px;font-weight:400;letter-spacing:-0.01em;color:#ffffff">Lumina</span>
+            <span style="margin-left:8px;border:1px solid rgba(255,255,255,0.3);border-radius:4px;padding:2px 6px;font-size:9px;font-weight:700;letter-spacing:0.2em;color:#aab2c0;vertical-align:middle">TRADE</span>
+          </td>
+        </tr>
+        <tr>
+          <td style="background:#ffffff;border:1px solid #dbe0e6;border-top:0;border-radius:0 0 14px 14px;padding:36px 32px">
+            <h1 style="margin:0 0 16px;font-family:Lora,Georgia,serif;font-size:22px;line-height:1.3;font-weight:500;color:#131720">${heading}</h1>
+            ${bodyHtml}
+            ${
+              cta
+                ? `<a href="${cta.url}"
+                     style="display:inline-block;margin-top:8px;background:#131720;color:#ffffff;text-decoration:none;
+                            padding:13px 26px;border-radius:8px;font-size:14px;font-weight:600">
+                     ${cta.label}
+                   </a>`
+                : ""
+            }
+            ${
+              footnote
+                ? `<p style="margin:20px 0 0;font-size:11px;line-height:1.6;color:#9aa3af">${footnote}</p>`
+                : ""
+            }
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:24px 8px 0;color:#657186;font-size:12px;line-height:1.6">
+            ${COMPANY_LETTERHEAD.name}${COMPANY_LETTERHEAD.addressLines.length ? " · " + COMPANY_LETTERHEAD.addressLines.join(", ") : ""}<br />
+            This is an automated message — please don't reply directly to this email.
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
+export async function sendPasswordResetEmail(to: string, resetUrl: string) {
+  const html = renderEmailLayout({
+    preheader: `Reset the password for your ${SITE_BRAND} account.`,
+    heading: "Reset your password",
+    bodyHtml: `
+      <p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#384152">
+        We received a request to reset the password for your ${SITE_BRAND} account.
+        Click the button below to choose a new password. For your security, this link expires in <strong>1 hour</strong>.
+      </p>
+    `,
+    cta: { label: "Reset password", url: resetUrl },
+    footnote: `If the button doesn't work, copy and paste this link into your browser: ${resetUrl}`,
+  });
+
+  const { data, error } = await resend.emails.send({
+    from: FROM,
+    to,
+    subject: `Reset your password — ${SITE_BRAND}`,
+    html,
+  });
+  if (error) {
+    console.error("[Resend] Failed to send email:", JSON.stringify(error));
+    throw new Error(error.message ?? "Failed to send email");
+  }
+  console.log("[Resend] Email sent:", data?.id);
+}
+
+export async function sendApplicationReceivedEmail(to: string, name: string) {
+  const html = renderEmailLayout({
+    preheader: `Your ${SITE_BRAND} trade account application has been received.`,
+    heading: `Hi ${name}, we've received your application`,
+    bodyHtml: `
+      <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#384152">
+        Thanks for applying for a trade account with ${SITE_BRAND}. Your application is now being reviewed
+        by our team, who will confirm your account and set your pricing before your first sign-in.
+      </p>
+      <p style="margin:0;font-size:13px;line-height:1.6;color:#657186">
+        We'll email you again as soon as a decision has been made. There's nothing further you need to do right now.
+      </p>
+    `,
+  });
+
+  const { data, error } = await resend.emails.send({
+    from: FROM,
+    to,
+    subject: `Your application is being reviewed — ${SITE_BRAND}`,
+    html,
+  });
+  if (error) {
+    console.error("[Resend] Failed to send application received email:", JSON.stringify(error));
+    throw new Error(error.message ?? "Failed to send email");
+  }
+  console.log("[Resend] Application received email sent:", data?.id);
+}
+
+export async function sendAccountApprovedEmail(to: string, name: string, loginUrl: string) {
+  const html = renderEmailLayout({
+    preheader: `Your ${SITE_BRAND} trade account has been approved.`,
+    heading: `Hi ${name}, your account is approved`,
+    bodyHtml: `
+      <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#384152">
+        Good news — your trade account with ${SITE_BRAND} has been approved. You can now sign in and start ordering.
+      </p>
+      <p style="margin:0;font-size:13px;line-height:1.6;color:#657186">
+        If you have any questions about your account or pricing, just get in touch.
+      </p>
+    `,
+    cta: { label: "Sign in", url: loginUrl },
+  });
+
+  const { data, error } = await resend.emails.send({
+    from: FROM,
+    to,
+    subject: `Your account has been approved — ${SITE_BRAND}`,
+    html,
+  });
+  if (error) {
+    console.error("[Resend] Failed to send account approved email:", JSON.stringify(error));
+    throw new Error(error.message ?? "Failed to send email");
+  }
+  console.log("[Resend] Account approved email sent:", data?.id);
+}
+
+export type PriceChange = {
+  label: string;
+  /** null = standard price / no discount */
+  from: string | null;
+  to: string | null;
+};
+
+function escapeHtml(v: string): string {
+  return v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+export async function sendPricingUpdatedEmail(to: string, name: string, changes: PriceChange[]) {
+  const cell = "padding:10px 0;border-bottom:1px solid #eaedf0;font-size:14px;";
+  const rows = changes.map((c) => {
+    const from = c.from ?? "Standard price";
+    const to = c.to ?? "Standard price";
+    return `<tr><td style="${cell}color:#384152">${escapeHtml(c.label)}</td>
+           <td style="${cell}color:#657186;text-align:right;text-decoration:line-through">${escapeHtml(from)}</td>
+           <td style="${cell}font-weight:600;color:#131720;text-align:right">${escapeHtml(to)}</td></tr>`;
+  });
+
+  const tableHtml = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px">${rows.join("")}</table>`;
+
+  const html = renderEmailLayout({
+    preheader: `Your ${SITE_BRAND} account pricing has been updated.`,
+    heading: `Hi ${name}, your pricing has been updated`,
+    bodyHtml: `
+      <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#384152">
+        An administrator at ${SITE_BRAND} has made the following change${rows.length === 1 ? "" : "s"} to the pricing on your account:
+      </p>
+      ${tableHtml}
+      <p style="margin:0;font-size:13px;line-height:1.6;color:#657186">
+        Sign in to your account at any time to review your current pricing in full.
+      </p>
+    `,
+  });
+
+  const { data, error } = await resend.emails.send({
+    from: FROM,
+    to,
+    subject: `Your pricing has been updated — ${SITE_BRAND}`,
+    html,
+  });
+  if (error) {
+    console.error("[Resend] Failed to send pricing update email:", JSON.stringify(error));
+    throw new Error(error.message ?? "Failed to send email");
+  }
+  console.log("[Resend] Pricing update email sent:", data?.id);
+}

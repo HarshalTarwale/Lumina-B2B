@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="12" fill="#131720"/>
+  <g fill="#4051b5" opacity="0.9">
+    <rect x="14" y="14" width="36" height="36" rx="2" fill="none" stroke="#f4f5f7" stroke-width="3"/>
+  </g>
+  <path d="M20 18v28M25 18v28M30 18v28M35 18v28M40 18v28M45 18v28" stroke="#657186" stroke-width="2"/>
+  <text x="32" y="43" text-anchor="middle" font-family="Georgia, serif" font-size="30" fill="#ffffff">L</text>
+</svg>

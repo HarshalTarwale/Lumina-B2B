@@ -1,13 +1,20 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   experimental: {
     agentFeedback: true,
   },
-  cacheComponents: true,
-  partialPrefetching: true,
   reactCompiler: true,
+  // Let Node load real `ws` + optional addons; bundling them breaks bufferutil.mask (Neon Prisma adapter).
+  // Bundled pdfkit breaks AFM font resolution in route handlers; load it from node_modules.
+  serverExternalPackages: [
+    "ws",
+    "bufferutil",
+    "utf-8-validate",
+    "@neondatabase/serverless",
+    "@prisma/adapter-neon",
+    "pdfkit",
+  ],
   turbopack: {
     rules: {
       "*.css": {
