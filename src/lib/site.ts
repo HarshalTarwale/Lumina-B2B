@@ -7,7 +7,7 @@ export const SITE_WORDMARK = "Lumina";
 /** The consumer (D2C) store; the trade portal runs on its own domain. */
 export const RETAIL_SITE_URL = "https://www.luminablackoutblinds.com";
 
-export const SUPPORT_EMAIL = "trade@luminablackoutblinds.com";
+export const SUPPORT_EMAIL = "info@luminablackoutblinds.com";
 
 /** Company letterhead details, shown on invoice PDFs and emails. Fill in with real values. */
 export const COMPANY_LETTERHEAD = {

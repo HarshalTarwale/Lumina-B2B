@@ -412,7 +412,7 @@ async function seedSamplesAndDisplay() {
 
 async function main() {
   const adminName = (process.env.ADMIN_NAME ?? "Lumina Admin").trim();
-  const adminEmail = (process.env.ADMIN_EMAIL ?? "admin@luminablackoutblinds.com").trim().toLowerCase();
+  const adminEmail = (process.env.ADMIN_EMAIL ?? "info@luminablackoutblinds.com").trim().toLowerCase();
   const adminPassword = process.env.ADMIN_PASSWORD ?? "LuminaAdmin#2026!";
   const customerName = (process.env.CUSTOMER_NAME ?? "Demo Trade Buyer").trim();
   const customerEmail = (process.env.CUSTOMER_EMAIL ?? "buyer@example.com").trim().toLowerCase();

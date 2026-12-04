@@ -94,7 +94,7 @@ pdfkit for invoices, Resend for email.
 
    | Role | Email | Password |
    |------|-------|----------|
-   | Admin | `admin@luminablackoutblinds.com` | `LuminaAdmin#2026!` |
+   | Admin | `info@luminablackoutblinds.com` | `LuminaAdmin#2026!` |
    | Customer | `buyer@example.com` | `LuminaTrade#2026!` |
 
    Change both before deploying.

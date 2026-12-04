@@ -8,7 +8,7 @@ import { SITE_BRAND, COMPANY_LETTERHEAD, SUPPORT_EMAIL } from "@/lib/site";
 let resendClient: Resend | null = null;
 
 /** Sender address; its domain must be verified in Resend. */
-const FROM = process.env.EMAIL_FROM ?? `${SITE_BRAND} <noreply@luminablackoutblinds.com>`;
+const FROM = process.env.EMAIL_FROM ?? `${SITE_BRAND} <info@luminablackoutblinds.com>`;
 /** Where client replies go (e.g. a shared trade inbox). */
 const REPLY_TO = process.env.EMAIL_REPLY_TO ?? SUPPORT_EMAIL;
 
