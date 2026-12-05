@@ -361,7 +361,7 @@ export function CatalogCart({ isCustomer = false }: { isCustomer?: boolean }) {
         </section>
       ) : null}
 
-      <div className="fixed inset-x-4 bottom-4 z-30 mx-auto max-w-[1392px]">
+      <div className="fixed inset-x-4 bottom-4 z-30 mx-auto max-w-[1392px] md:left-[calc(15rem+1.5rem)] md:right-6 lg:left-[calc(15rem+2rem)] lg:right-8">
         <div className="rounded-[8px] border border-ink bg-ink px-4 py-3 text-white shadow-[var(--shadow-lg)]">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">

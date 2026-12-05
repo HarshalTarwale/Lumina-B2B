@@ -128,6 +128,22 @@ function initials(label: string): string {
   return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "L";
 }
 
+function NavBlock({ role, compact = false }: { role: DashboardRole; compact?: boolean }) {
+  return ROLE_META[role].links.map((item) => (
+    <SidebarNavLink
+      key={item.href}
+      href={item.href}
+      match={item.match}
+      excludePrefixes={item.excludePrefixes}
+      compact={compact}
+      icon={<NavIconGlyph icon={item.icon} />}
+    >
+      {item.label}
+    </SidebarNavLink>
+  ));
+}
+
+/** Dashboard layout: fixed left sidebar on desktop, sticky top bar with a scrolling nav row on mobile. */
 export async function DashboardShell({ role, children }: { role: DashboardRole; children: React.ReactNode }) {
   const meta = ROLE_META[role];
   const session = await getSession();
@@ -144,70 +160,71 @@ export async function DashboardShell({ role, children }: { role: DashboardRole; 
   const display = accountLabel ?? meta.label;
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-40 border-b border-white/8 bg-ink text-white">
-        <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-8 px-4 sm:px-6 lg:px-8">
-          <Link href={meta.home} className="shrink-0" aria-label="Lumina Trade home">
+    <div className="relative min-h-screen bg-background">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden h-screen w-60 flex-col border-r border-white/8 bg-ink text-white md:flex">
+        <div className="border-b border-white/10 px-5 pb-5 pt-6">
+          <Link href={meta.home} aria-label="Lumina Trade home">
             <BrandWordmark tone="light" tag={role === "ADMIN" ? "Admin" : "Trade"} />
           </Link>
+          <p className="mt-2 text-[11px] font-medium uppercase tracking-[0.18em] text-white/45">{meta.subtitle}</p>
+        </div>
 
-          <nav aria-label="Main" className="hidden min-w-0 flex-1 items-center gap-6 lg:flex">
-            {meta.links.map((item) => (
-              <SidebarNavLink
-                key={item.href}
-                href={item.href}
-                match={item.match}
-                excludePrefixes={item.excludePrefixes}
-                icon={<NavIconGlyph icon={item.icon} />}
-              >
-                {item.label}
-              </SidebarNavLink>
-            ))}
-          </nav>
+        <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col px-3 py-6">
+          <p className="px-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/40">Navigation</p>
+          <div className="mt-2 space-y-1.5 overflow-y-auto pr-1">
+            <NavBlock role={role} />
+          </div>
+        </nav>
 
-          <div className="ml-auto flex shrink-0 items-center gap-3">
-            <div className="hidden items-center gap-2.5 sm:flex">
+        <div className="border-t border-white/10 p-3">
+          <div className="rounded-[12px] border border-white/12 bg-white/6 p-3">
+            <div className="flex min-w-0 items-center gap-2.5">
               <span
                 aria-hidden
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-[11px] font-bold tracking-wide text-white"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-[11px] font-bold tracking-wide text-white"
               >
                 {initials(display)}
               </span>
-              <div className="max-w-[180px] leading-tight">
-                <p className="truncate text-[13px] font-semibold text-white" title={display}>
+              <div className="min-w-0 leading-tight">
+                <p className="truncate text-sm font-medium text-white/92" title={display}>
                   {display}
                 </p>
-                <p className="truncate text-[10.5px] text-white/45">{businessName ?? meta.label}</p>
+                <p className="truncate text-[10px] font-semibold uppercase tracking-[0.12em] text-white/45">
+                  {businessName ?? meta.label}
+                </p>
               </div>
             </div>
-            <LogoutButton className="!h-8 !w-auto rounded-[7px] border border-white/15 px-3 text-xs font-semibold text-white/80 hover:!bg-white/10 hover:!text-white" />
+            <LogoutButton className="!mt-3 !h-9 w-full justify-center rounded-[10px] border border-white/20 bg-white/10 px-2.5 text-[11px] font-semibold text-white hover:!bg-white/15" />
           </div>
         </div>
+      </aside>
 
-        {/* Mobile / tablet nav */}
-        <div className="border-t border-white/8 lg:hidden">
-          <nav
-            aria-label="Main"
-            className="mx-auto flex max-w-[1440px] gap-1.5 overflow-x-auto px-4 py-2.5 [scrollbar-width:none] sm:px-6 [&::-webkit-scrollbar]:hidden"
-          >
-            {meta.links.map((item) => (
-              <SidebarNavLink
-                key={item.href}
-                href={item.href}
-                match={item.match}
-                excludePrefixes={item.excludePrefixes}
-                variant="pill"
-              >
-                {item.label}
-              </SidebarNavLink>
-            ))}
-          </nav>
+      {/* Mobile / tablet: top bar + scrolling nav */}
+      <div className="sticky top-0 z-40 border-b border-white/8 bg-ink px-4 py-3 text-white md:hidden">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <Link href={meta.home} aria-label="Lumina Trade home">
+              <BrandWordmark tone="light" tag={role === "ADMIN" ? "Admin" : "Trade"} />
+            </Link>
+            <p className="mt-1 truncate text-[11px] text-white/50">{display}</p>
+          </div>
+          <LogoutButton className="!h-9 !w-auto shrink-0 justify-center rounded-[10px] border border-white/20 px-3 text-xs font-semibold text-white/85 hover:!bg-white/10 hover:!text-white" />
         </div>
-      </header>
+        <nav
+          aria-label="Main"
+          className="-mx-1 mt-3 flex snap-x gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          <NavBlock role={role} compact />
+        </nav>
+      </div>
 
-      <main className="mx-auto max-w-[1440px] px-4 pb-16 pt-8 sm:px-6 lg:px-8">
-        <div className="dashboard-surface">{children}</div>
-      </main>
+      <div className="md:pl-60">
+        <main className="relative px-4 pb-12 pt-6 md:px-6 md:py-8 lg:px-8">
+          <div className="mx-auto max-w-[1520px]">
+            <div className="dashboard-surface">{children}</div>
+          </div>
+        </main>
+      </div>
     </div>
   );
 }

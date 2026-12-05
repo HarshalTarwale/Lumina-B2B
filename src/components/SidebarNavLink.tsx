@@ -3,70 +3,52 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-function useIsActive(href: string, match: "exact" | "prefix", excludePrefixes: string[]) {
-  const pathname = usePathname();
-  const excluded = excludePrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
-  return !excluded && (match === "prefix" ? pathname === href || pathname.startsWith(`${href}/`) : pathname === href);
-}
-
 /**
- * Navigation link for the dashboard's top bar.
- * `variant="bar"` renders the desktop tab (underline when active), `variant="pill"` the mobile scroller chip.
+ * Navigation link for the dashboard sidebar (dark Lumina ink background).
+ * `compact` renders the smaller chip used in the mobile scrolling nav.
  */
 export function SidebarNavLink({
   href,
   children,
   match = "exact",
   icon,
-  variant = "bar",
+  compact = false,
   excludePrefixes = [],
 }: {
   href: string;
   children: React.ReactNode;
   match?: "exact" | "prefix";
   icon?: React.ReactNode;
-  variant?: "bar" | "pill";
+  compact?: boolean;
   excludePrefixes?: string[];
 }) {
-  const active = useIsActive(href, match, excludePrefixes);
-
-  if (variant === "pill") {
-    return (
-      <Link
-        href={href}
-        prefetch={false}
-        aria-current={active ? "page" : undefined}
-        className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
-          active
-            ? "border-white bg-white text-ink"
-            : "border-white/15 text-white/65 hover:border-white/30 hover:text-white"
-        }`}
-      >
-        {icon ? <span aria-hidden>{icon}</span> : null}
-        {children}
-      </Link>
-    );
-  }
+  const pathname = usePathname();
+  const excluded = excludePrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+  const active =
+    !excluded && (match === "prefix" ? pathname === href || pathname.startsWith(`${href}/`) : pathname === href);
 
   return (
     <Link
       href={href}
       prefetch={false}
       aria-current={active ? "page" : undefined}
-      className={`relative inline-flex h-14 items-center gap-2 whitespace-nowrap px-1 text-[13.5px] font-medium transition-colors ${
-        active ? "text-white" : "text-white/50 hover:text-white"
+      className={`group ${compact ? "shrink-0 snap-start whitespace-nowrap px-3 py-2 text-xs" : "min-w-0 px-3.5 py-2.5 text-sm"} flex items-center gap-2.5 rounded-[12px] border font-medium transition-all duration-200 ${
+        active
+          ? "border-white/20 bg-white/12 text-white"
+          : "border-transparent text-white/65 hover:border-white/10 hover:bg-white/8 hover:text-white"
       }`}
     >
       {icon ? (
-        <span aria-hidden className={active ? "text-white" : "text-white/40"}>
+        <span
+          aria-hidden
+          className={`inline-flex ${compact ? "h-5 w-5 rounded-[7px]" : "h-7 w-7 rounded-[8px]"} shrink-0 items-center justify-center transition-colors ${
+            active ? "bg-accent text-white" : "bg-white/8 text-white/70 group-hover:bg-white/14 group-hover:text-white"
+          }`}
+        >
           {icon}
         </span>
       ) : null}
-      {children}
-      <span
-        aria-hidden
-        className={`absolute inset-x-0 -bottom-px h-[2px] rounded-full transition-colors ${active ? "bg-accent" : "bg-transparent"}`}
-      />
+      <span className={compact ? "whitespace-nowrap" : "truncate"}>{children}</span>
     </Link>
   );
 }

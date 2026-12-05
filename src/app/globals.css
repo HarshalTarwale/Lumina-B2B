@@ -259,12 +259,36 @@ body {
   }
 
   /* Auth (split layout: image panel + form) */
+  /* Soft page gradient used behind the landing page and guest catalog */
+  .landing-bg {
+    background:
+      radial-gradient(900px 420px at 0% 0%, rgba(64, 81, 181, 0.07), transparent 70%),
+      radial-gradient(900px 420px at 100% 30%, rgba(183, 121, 31, 0.05), transparent 70%),
+      linear-gradient(180deg, #f7f8fa 0%, #eef1f5 100%);
+  }
+
   .auth-panel {
-    @apply w-full;
+    @apply w-full rounded-[16px] border border-border bg-white p-6 sm:p-8;
+    box-shadow: var(--shadow-md);
   }
 
   .auth-shell {
-    @apply relative min-h-screen;
+    @apply relative flex min-h-screen items-center justify-center bg-background px-4 py-10 sm:px-6;
+  }
+
+  .auth-shell::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(560px 300px at 8% 12%, rgba(64, 81, 181, 0.13), transparent 68%),
+      radial-gradient(560px 300px at 92% 86%, rgba(183, 121, 31, 0.11), transparent 68%);
+  }
+
+  .auth-shell > * {
+    position: relative;
+    z-index: 1;
   }
 
   .skeleton-bar {

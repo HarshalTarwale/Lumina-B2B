@@ -117,7 +117,7 @@ pdfkit for invoices, Resend for email.
 prisma/            schema.prisma, migrations/, seed.ts
 public/brand/      Lumina photography
 src/app/           pages (landing, auth, catalog, cart, orders, profile, admin/*) and api/* route handlers
-src/components/    UI (DashboardShell top bar, AuthLayout, LandingPage, CatalogCart, admin tools…)
+src/components/    UI (DashboardShell left sidebar, AuthLayout, LandingPage, CatalogCart, admin tools…)
 src/lib/           db, auth (JWT), email, cart storage, site/brand constants
 src/server/        services (orders, products, auth, invoices, saved orders), zod validation
 src/proxy.ts       route protection (public: /, /login, /register, password reset)
